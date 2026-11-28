@@ -1,0 +1,33 @@
+[package]
+# The scope must match the Wally account the package is published from.
+name = "layfate/strata"
+description = "Typed, versioned schemas for Roblox player data: one declaration gives you the Luau type, defaults, DataStore-safe validation and migrations."
+version = "0.1.0"
+authors = ["Zense"]
+license = "MIT"
+repository = "https://github.com/Layfate/Strata"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+# Wally 0.3.2 ignores `include` and has no negated patterns, so everything
+# that isn't the package is excluded by name. CI checks the package contents.
+exclude = [
+	".github",
+	".gitattributes",
+	".gitignore",
+	".luaurc",
+	"examples",
+	"scripts",
+	"tests",
+	"CHANGELOG.md",
+	"dev.project.json",
+	"pesde.toml",
+	"pesde.lock",
+	"rokit.toml",
+	"selene.toml",
+	"stylua.toml",
+	"sourcemap.json",
+	"Packages",
+	"roblox_packages",
+]
+
+[dependencies]

@@ -1,0 +1,16 @@
+# The scope must match the pesde account the package is published from.
+name = "zense/strata"
+version = "0.1.0"
+description = "Typed, versioned schemas for Roblox player data: one declaration gives you the Luau type, defaults, DataStore-safe validation and migrations."
+authors = ["Zense"]
+license = "MIT"
+repository = "https://github.com/Layfate/Strata"
+includes = ["src/**", "pesde.toml", "README.md", "LICENSE"]
+
+[target]
+environment = "roblox"
+lib = "src/init.luau"
+build_files = ["src"]
+
+[indices]
+default = "https://github.com/pesde-pkg/index"

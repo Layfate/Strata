@@ -1,0 +1,19 @@
+{
+	"name": "Strata Dev Place",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Packages": {
+				"$className": "Folder",
+				"Strata": {
+					"$path": "src"
+				}
+			}
+		},
+		"ServerScriptService": {
+			"StrataExamples": {
+				"$path": "examples"
+			}
+		}
+	}
+}
