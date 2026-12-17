@@ -93,7 +93,7 @@ Every builder returns a schema with:
 | `Strata.any()` | `any` | `nil` | |
 
 - **Defaults are checked when the schema is defined.** `Strata.integer({ min = 1, default = 0 })` errors right away, not when the first player joins.
-- **`validate`** runs after the built-in checks: `function(value) return value % 2 == 0, "must be even" end`.
+- **`validate`** runs after the built-in checks: `function(value) return value % 2 == 0, "must be even" end`. If it errors, the value fails the check.
 - **`struct` `extra`** controls fields the schema doesn't declare: `"keep"` (the default) allows them if they can be stored, `"strip"` removes them in `reconcile`, and `"reject"` fails the check.
 - **`fallback`** makes `reconcile` replace an invalid value with the default instead of failing the load. Use it for data you'd rather reset than lose a player over, such as settings.
 - **`map`** keys must be strings (a string, a string literal or a string enum), because DataStores only keep string keys.
@@ -104,8 +104,8 @@ Every builder returns a schema with:
 DataStores save JSON. Strata refuses, with the path, anything that wouldn't survive the trip:
 
 - NaN and ±infinity
-- strings that aren't valid UTF-8
-- integers beyond 2^53, which lose precision
+- strings and keys that aren't valid UTF-8
+- integers beyond 2^53, which lose precision (`Strata.integer` only)
 - tables that mix array and dictionary keys, arrays with gaps, and non-string dictionary keys
 - cycles, functions and Roblox types such as `Vector3` (store them as numbers)
 
@@ -129,7 +129,7 @@ local PlayerData = Strata.versioned({
 
 1. `nil` or `{}` is a new player and gets `PlayerData:new()`.
 2. It reads the version. **Data from a newer version than this server knows is refused** (`NewerVersion`), so an old server can't overwrite it during a rolling update.
-3. It runs each migration in order. A migration may change `data` in place or return a new table.
+3. It runs each migration in order. A migration may change `data` in place or return a new table. The result is copied, so it can safely contain a shared table such as `DEFAULT_SETTINGS`.
 4. It reconciles, filling in missing fields with their defaults.
 5. It checks the result against the schema.
 6. It stamps the current version and returns the data.
