@@ -35,6 +35,13 @@ return function(t)
 			expect(errorOf({ name = "\255" })).toContain("UTF-8")
 		end)
 
+		it("rejects keys that aren't valid UTF-8", function()
+			expect(errorOf({ stats = { ["\255"] = 1 } })).toContain("stats: keys must be valid UTF-8")
+			local ok, err = Strata.struct({}):check({ ["\255"] = 1 })
+			expect(ok).toBe(false)
+			expect(err).toContain("keys must be valid UTF-8")
+		end)
+
 		it("rejects cycles", function()
 			local loop = {}
 			loop.self = loop

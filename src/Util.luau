@@ -45,7 +45,7 @@ end
 
 -- Copies plain tables deeply. Errors on a cycle, since a cyclic table can't be
 -- stored in a DataStore anyway.
-function Util.deepCopy(value: any, seen: { [any]: boolean }?): any
+function Util.deepCopy(value: any, seen: { [any]: boolean? }?): any
 	if type(value) ~= "table" then
 		return value
 	end
@@ -78,10 +78,25 @@ function Util.arrayLength(value: { [any]: any }): number?
 	return count
 end
 
+-- Checks that `key` can be a dictionary key in a DataStore: a valid UTF-8
+-- string. `path` is the table's. Returns an error message or nil.
+function Util.checkKey(key: any, path: string): string?
+	if type(key) ~= "string" then
+		return Util.fail(
+			path,
+			"tables must be arrays or have only string keys to be stored, found key " .. Util.describe(key)
+		)
+	end
+	if utf8.len(key) == nil then
+		return Util.fail(path, "keys must be valid UTF-8 to be stored, found key " .. Util.describe(key))
+	end
+	return nil
+end
+
 -- Checks that `value` can be stored in a DataStore: finite numbers, valid
 -- UTF-8 strings, booleans, and tables that are either sequential arrays or
 -- string-keyed dictionaries, with no cycles. Returns an error message or nil.
-function Util.checkStorable(value: any, path: string, seen: { [any]: boolean }?): string?
+function Util.checkStorable(value: any, path: string, seen: { [any]: boolean? }?): string?
 	local kind = type(value)
 	if kind == "nil" or kind == "boolean" then
 		return nil
@@ -111,13 +126,7 @@ function Util.checkStorable(value: any, path: string, seen: { [any]: boolean }?)
 			end
 		else
 			for key, child in value do
-				if type(key) ~= "string" then
-					return Util.fail(
-						path,
-						"tables must be arrays or have only string keys to be stored, found key " .. Util.describe(key)
-					)
-				end
-				local err = Util.checkStorable(child, Util.keyPath(path, key), visiting)
+				local err = Util.checkKey(key, path) or Util.checkStorable(child, Util.keyPath(path, key), visiting)
 				if err then
 					return err
 				end

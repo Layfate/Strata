@@ -123,6 +123,59 @@ return function(t)
 			expect(err.message).toBe('coins: expected integer, got string "lots"')
 		end)
 
+		it("reports a validator that errors instead of erroring itself", function()
+			local Broken = Strata.versioned({
+				version = 1,
+				schema = Strata.struct({
+					a = Strata.integer({
+						validate = function(value)
+							return value == 0 or error("boom")
+						end,
+					}),
+				}),
+			})
+			local data, err = Broken:load({ _version = 1, a = 1 })
+			expect(data).toBeNil()
+			expect(err.code).toBe("InvalidData")
+			expect(err.message).toContain("a: validate errored")
+			expect(err.message).toContain("boom")
+		end)
+
+		it("never shares a migration's tables between players", function()
+			local DEFAULTS = { music = true }
+			local Shared = Strata.versioned({
+				version = 3,
+				schema = Strata.struct({ settings = Strata.struct({ music = Strata.boolean() }) }),
+				migrations = {
+					[1] = function(data)
+						data.settings = DEFAULTS
+					end,
+					[2] = function(data)
+						data.settings.music = false
+					end,
+				},
+			})
+			local one = Shared:load({ _version = 1 })
+			local two = Shared:load({ _version = 1 })
+			expect(one.settings == two.settings).toBe(false)
+			expect(DEFAULTS).toEqual({ music = true })
+		end)
+
+		it("reports a migration that makes a cycle", function()
+			local Cyclic = Strata.versioned({
+				version = 2,
+				schema = Strata.struct({}),
+				migrations = {
+					[1] = function(data)
+						data.self = data
+					end,
+				},
+			})
+			local _, err = Cyclic:load({ _version = 1 })
+			expect(err.code).toBe("MigrationFailed")
+			expect(err.message).toContain("cycle")
+		end)
+
 		it("refuses saved data that isn't a table", function()
 			local _, err = makePlayerData():load("hello")
 			expect(err.code).toBe("NotATable")

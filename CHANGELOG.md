@@ -6,6 +6,12 @@ All notable changes to Strata are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `load` copies what each migration produces, so a migration that assigns a shared table (`data.settings = DEFAULT_SETTINGS`) no longer makes players share, and change, the same data.
+- A `validate` function that errors now fails the check with its message. Before, the error escaped from `check` and `load`.
+- Dictionary keys that aren't valid UTF-8 are refused, like string values already were.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.

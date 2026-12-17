@@ -159,7 +159,11 @@ local function runValidate(validate: Validator<any>?, value: any, path: string):
 	if validate == nil then
 		return nil
 	end
-	local ok, reason = validate(value)
+	-- A validator that errors fails the value: a check reports, it never throws.
+	local ran, ok, reason = pcall(validate, value)
+	if not ran then
+		return Util.fail(path, "validate errored: " .. tostring(ok))
+	end
 	if ok then
 		return nil
 	end
@@ -607,7 +611,7 @@ function Schema.struct<S>(shape: S, opts: StructOptions?): Schema<StructOf<S>>
 							"found non-string key " .. Util.describe(key) .. ", which can't be stored"
 						)
 					end
-					local err = Util.checkStorable(child, Util.keyPath(path, key))
+					local err = Util.checkKey(key, path) or Util.checkStorable(child, Util.keyPath(path, key))
 					if err then
 						return err
 					end
