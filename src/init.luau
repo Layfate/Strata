@@ -27,7 +27,7 @@
 local Schema = require("@self/Schema")
 local Versioned = require("@self/Versioned")
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 
 export type Schema<T> = Schema.Schema<T>
 export type Validator<T> = Schema.Validator<T>

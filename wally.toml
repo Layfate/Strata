@@ -2,7 +2,7 @@
 # The scope must match the Wally account the package is published from.
 name = "layfate/strata"
 description = "Typed, versioned schemas for Roblox player data: one declaration gives you the Luau type, defaults, DataStore-safe validation and migrations."
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Zense"]
 license = "MIT"
 repository = "https://github.com/Layfate/Strata"
