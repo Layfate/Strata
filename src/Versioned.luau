@@ -266,6 +266,23 @@ function Versioned.new<S>(config: VersionedConfig<S>): Versioned<TypeOf<S>>
 				end
 				data = result
 			end
+			-- A migration may hand out a table it shares between players
+			-- (`data.settings = DEFAULT_SETTINGS`). Copy, so nobody's data is
+			-- changed through anybody else's.
+			local isolated, own = pcall(Util.deepCopy, data)
+			if not isolated then
+				return nil,
+					loadError(
+						"MigrationFailed",
+						("migration %d -> %d produced data that can't be copied: %s"):format(
+							current,
+							current + 1,
+							tostring(own)
+						),
+						savedVersion
+					)
+			end
+			data = own
 			data[versionKey] = nil
 			current += 1
 		end
