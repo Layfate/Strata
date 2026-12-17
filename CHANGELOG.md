@@ -6,6 +6,8 @@ All notable changes to Strata are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
 ### Fixed
 
 - `load` copies what each migration produces, so a migration that assigns a shared table (`data.settings = DEFAULT_SETTINGS`) no longer makes players share, and change, the same data.
