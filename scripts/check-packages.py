@@ -1,5 +1,5 @@
 """Builds the Wally and pesde packages and checks that each contains exactly
-the library (src/) plus the files its registry needs.
+the library (src/) plus the files its registry needs (for pesde, the docs).
 
 Wally 0.3.2 ignores `include` and has no negated `exclude` patterns, so a new
 top-level file could otherwise end up in the published package unnoticed.
@@ -18,6 +18,8 @@ import zipfile
 WALLY = os.environ.get("WALLY", "wally")
 PESDE = os.environ.get("PESDE", "pesde")
 LIBRARY = sorted(path.as_posix() for path in pathlib.Path("src").rglob("*.luau"))
+# pesde shows these on the package page; Wally has nowhere to show them.
+DOCS = sorted(path.as_posix() for path in pathlib.Path("docs").rglob("*") if path.suffix in (".md", ".json"))
 
 
 def check(name, actual, extra):
@@ -47,7 +49,7 @@ def main():
     pathlib.Path("package.tar.gz").unlink()
 
     ok = check("Wally", wally, ["LICENSE", "README.md", "default.project.json", "wally.toml"])
-    ok = check("pesde", pesde, ["LICENSE", "README.md", "pesde.toml"]) and ok
+    ok = check("pesde", pesde, ["LICENSE", "README.md", "pesde.toml"] + DOCS) and ok
     if not ok:
         sys.exit(1)
 

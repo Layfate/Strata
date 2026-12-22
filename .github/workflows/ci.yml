@@ -55,11 +55,11 @@ jobs:
 
       - name: Format (StyLua)
         if: always()
-        run: stylua --check src tests examples
+        run: stylua --check src tests examples bench
 
       - name: Lint (selene)
         if: always()
-        run: selene src tests examples
+        run: selene src tests examples bench
 
       - name: Types (luau-lsp, new solver, Roblox types)
         if: always()
@@ -72,6 +72,10 @@ jobs:
       - name: Tests (Lune)
         if: always()
         run: lune run tests/run.luau
+
+      - name: Benchmark (smoke run)
+        if: always()
+        run: luau bench/run.luau
 
       - name: Build the model
         if: always()

@@ -1,5 +1,11 @@
 # Strata
 
+[![CI](https://github.com/Layfate/Strata/actions/workflows/ci.yml/badge.svg)](https://github.com/Layfate/Strata/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Layfate/Strata)](https://github.com/Layfate/Strata/releases/latest)
+[![Wally](https://img.shields.io/badge/wally-layfate%2Fstrata-ad4646)](https://wally.run/package/layfate/strata)
+[![pesde](https://img.shields.io/badge/pesde-zense%2Fstrata-f19d1e)](https://pesde.dev/packages/zense/strata)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Typed, versioned schemas for Roblox player data.
 
 Declare the shape of your data **once**. From that one declaration you get:
@@ -13,6 +19,8 @@ Declare the shape of your data **once**. From that one declaration you get:
 - **a size check** that catches data too big for a DataStore before the save fails
 
 Strata is plain Luau with no dependencies, and it never touches DataStores. Use it with ProfileStore, your own DataStore code, or anything else that hands you a table.
+
+**[Getting started](docs/getting-started.md)** · [Guides](docs/guides) · [API reference](docs/api.md) · [FAQ](docs/faq.md)
 
 ```lua
 local Strata = require(ReplicatedStorage.Packages.Strata)
@@ -45,6 +53,16 @@ if data == nil then
 	warn(err.code, err.message) -- e.g. "NewerVersion", "InvalidData"
 end
 ```
+
+## Why Strata
+
+Most games describe player data three times: a template table for defaults, a type annotation for the editor, and scattered `if` checks (or none) before saving. The three drift apart, and the drift shows up as wiped coins, `nil` errors in old saves, and data an old server overwrote mid-update. Strata makes the description one thing:
+
+- **One source of truth.** The schema *is* the type (inferred with type functions, so nothing to keep in sync), the defaults and the validation.
+- **Built around DataStores, not generic JSON.** It knows what a DataStore can't keep (NaN, invalid UTF-8, mixed tables, number keys, values over the 4 MB limit) and catches it before the save, with the path to the problem.
+- **Safe under change.** Versioned migrations, checked when the server starts. Data from a newer server is refused, never overwritten. A failed load leaves the save untouched.
+- **Roblox types, stored properly.** `Vector3`, `CFrame` and friends go in your schema and come back as themselves.
+- **Tested hard.** Unit tests, type tests that must fail, and property tests that throw thousands of random and corrupted saves at every schema and at `load`, on the Luau CLI and on Lune.
 
 ## Install
 
@@ -286,19 +304,26 @@ end)
 
 There's a complete script in [`examples/ProfileStore.server.luau`](examples/ProfileStore.server.luau).
 
+## Stability
+
+Strata follows [Semantic Versioning](https://semver.org/). Before 1.0, a minor version (0.x.0) may change behavior, and the [changelog](CHANGELOG.md) lists every such change under its version. Patch versions only fix bugs. The save format is part of the contract: data saved with any version loads in later ones, and a release that changed that would say so.
+
 ## Development
 
 Install the toolchain with [Rokit](https://github.com/rojo-rbx/rokit) by running `rokit install`, then:
 
 ```sh
 lune run tests/run                         # tests (or: luau tests/run.luau)
-stylua --check src tests examples          # format
-selene src tests examples                  # lint
+stylua --check src tests examples bench    # format
+selene src tests examples bench            # lint
 scripts/check-types.sh globalTypes.d.luau  # types, including the tests that must fail
+lune run bench/run                         # benchmark a large save
 rojo serve dev.project.json                # the example in Studio
 ```
 
 `check-types.sh` needs the Roblox type definitions from [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp/blob/main/scripts/globalTypes.d.luau). CI runs all of these on every push and pull request.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to propose changes.
 
 **Releasing:** bump the version in `src/init.luau`, `wally.toml` and `pesde.toml`, add a `CHANGELOG.md` section, and push a `vX.Y.Z` tag. The release workflow builds `Strata.rbxm`, creates the GitHub release and publishes to Wally and pesde when the `WALLY_TOKEN` and `PESDE_TOKEN` secrets are set.
 

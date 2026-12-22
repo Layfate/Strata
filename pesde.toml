@@ -5,7 +5,7 @@ description = "Typed, versioned schemas for Roblox player data: one declaration 
 authors = ["Zense"]
 license = "MIT"
 repository = "https://github.com/Layfate/Strata"
-includes = ["src/**", "pesde.toml", "README.md", "LICENSE"]
+includes = ["src/**", "docs/**/*.md", "docs/**/*.json", "pesde.toml", "README.md", "LICENSE"]
 
 [target]
 environment = "roblox"
