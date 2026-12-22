@@ -12,7 +12,7 @@ With Wally, add Strata to `wally.toml` and run `wally install`:
 
 ```toml
 [dependencies]
-Strata = "layfate/strata@0.2.0"
+Strata = "layfate/strata@0.2.1"
 ```
 
 With pesde, run `pesde add zense/strata`. Or download `Strata.rbxm` from the [latest release](https://github.com/Layfate/Strata/releases/latest) and put it in `ReplicatedStorage`.

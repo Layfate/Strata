@@ -6,6 +6,8 @@ All notable changes to Strata are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
 ### Added
 
 - Documentation under `docs/`: getting started, guides (modeling data, migrations, Roblox types, ProfileStore), a full API reference, an FAQ and performance numbers. pesde shows it on the package page.

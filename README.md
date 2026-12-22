@@ -70,7 +70,7 @@ Most games describe player data three times: a template table for defaults, a ty
 
 ```toml
 [dependencies]
-Strata = "layfate/strata@0.2.0"
+Strata = "layfate/strata@0.2.1"
 ```
 
 **pesde**
