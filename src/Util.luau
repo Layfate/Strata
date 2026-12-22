@@ -138,6 +138,106 @@ function Util.checkStorable(value: any, path: string, seen: { [any]: boolean? }?
 	return Util.fail(path, typeof(value) .. " can't be stored in a DataStore")
 end
 
+-- Characters JSON escapes as two characters (\" \\ \b \f \n \r \t), and the
+-- other control characters, which it escapes as six (\u001f).
+local SHORT_ESCAPES = '["\\\b\f\n\r\t]'
+local LONG_ESCAPES = "[\0-\7\11\14-\31]"
+
+local function stringSize(text: string): number
+	local _, short = string.gsub(text, SHORT_ESCAPES, "")
+	local _, long = string.gsub(text, LONG_ESCAPES, "")
+	return #text + 2 + short + long * 5
+end
+
+local function numberSize(value: number): number
+	if value % 1 == 0 and math.abs(value) < 1e21 then
+		return #string.format("%.0f", value)
+	end
+	return #tostring(value)
+end
+
+-- An estimate, in bytes, of `value` encoded as JSON, the way a DataStore
+-- stores it. Strings count their UTF-8 bytes, so the estimate errs on the
+-- large side. `value` must be storable; anything else errors.
+function Util.encodedSize(value: any, seen: { [any]: boolean? }?): number
+	local kind = type(value)
+	if kind == "nil" then
+		return 4 -- null
+	elseif kind == "boolean" then
+		return if value then 4 else 5
+	elseif kind == "number" then
+		return numberSize(value)
+	elseif kind == "string" then
+		return stringSize(value)
+	elseif kind == "table" then
+		local visiting = seen or {}
+		if visiting[value] then
+			error("table contains a cycle", 0)
+		end
+		visiting[value] = true
+		local size = 2 -- the brackets
+		local count = 0
+		local length = Util.arrayLength(value)
+		if length ~= nil then
+			for index = 1, length do
+				size += Util.encodedSize(value[index], visiting)
+			end
+			count = length
+		else
+			for key, child in value do
+				size += stringSize(tostring(key)) + 1 + Util.encodedSize(child, visiting)
+				count += 1
+			end
+		end
+		visiting[value] = nil
+		if count > 1 then
+			size += count - 1 -- the commas
+		end
+		return size
+	end
+	error(typeof(value) .. " can't be stored in a DataStore", 0)
+end
+
+-- The first difference between `actual` and `expected`, as a message naming
+-- its path, or nil when they're equal. Tables are compared deeply, anything
+-- else with ==. At the top level, `ignoreKey` is skipped unless `expected`
+-- has it.
+function Util.diff(actual: any, expected: any, path: string, ignoreKey: string?): string?
+	if rawequal(actual, expected) then
+		return nil
+	end
+	if type(actual) ~= "table" or type(expected) ~= "table" then
+		if actual == expected or (actual ~= actual and expected ~= expected) then
+			return nil
+		end
+		return Util.fail(path, "expected " .. Util.describe(expected) .. ", got " .. Util.describe(actual))
+	end
+	local skip = if ignoreKey ~= nil and expected[ignoreKey] == nil then ignoreKey else nil
+	local keys = {}
+	for key in expected do
+		table.insert(keys, key)
+	end
+	for key in actual do
+		if expected[key] == nil and key ~= skip then
+			table.insert(keys, key)
+		end
+	end
+	table.sort(keys, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	for _, key in keys do
+		local childPath = if type(key) == "number" then Util.indexPath(path, key) else Util.keyPath(path, key)
+		if expected[key] == nil then
+			return Util.fail(childPath, "unexpected " .. Util.describe(actual[key]))
+		end
+		local err = Util.diff(actual[key], expected[key], childPath, nil)
+		if err then
+			return err
+		end
+	end
+	return nil
+end
+
 -- Sorted keys, so error messages and iteration are deterministic.
 function Util.sortedKeys(shape: { [string]: any }): { string }
 	local keys = {}

@@ -250,4 +250,98 @@ return function(t)
 			expect(Trimmed:load({ _version = 2, a = 1 })).toEqual({ a = 1, _version = 3 })
 		end)
 	end)
+	describe("before saving", function()
+		it("check refuses data that's too big", function()
+			local Small = Strata.versioned({
+				version = 1,
+				maxSize = 50,
+				schema = Strata.struct({ log = Strata.array(Strata.string()) }),
+			})
+			local data = Small:new()
+			expect((Small:check(data))).toBe(true)
+			for _ = 1, 10 do
+				table.insert(data.log, "a long line")
+			end
+			local ok, err = Small:check(data)
+			expect(ok).toBe(false)
+			expect(err).toContain("the data takes about 162 bytes when saved, over the limit of 50 bytes")
+		end)
+
+		it("size estimates the saved data, version included", function()
+			local PlayerData = makePlayerData()
+			expect(PlayerData:size(PlayerData:new())).toBe(#'{"coins":0,"pets":[],"_version":3}')
+			expect(PlayerData.maxSize).toBe(Strata.DATASTORE_LIMIT)
+		end)
+
+		it("checkAll lists every problem", function()
+			local PlayerData = makePlayerData()
+			local errors = PlayerData:checkAll({ _version = 2, coins = -1, pets = { { name = 5, level = 0 } } })
+			expect(errors).toEqual({
+				"_version: expected version 3, got number 2",
+				"coins: must be at least 0, got -1",
+				"pets[1].level: must be at least 1, got 0",
+				"pets[1].name: expected string, got number 5",
+			})
+			expect(#PlayerData:checkAll(PlayerData:new())).toBe(0)
+		end)
+
+		it("encode returns a stamped copy", function()
+			local PlayerData = makePlayerData()
+			local data = PlayerData:new()
+			data._version = nil
+			local stored = PlayerData:encode(data)
+			expect(stored).toEqual({ coins = 0, pets = {}, _version = 3 })
+			expect(rawequal(stored.pets, data.pets)).toBe(false)
+			expect(data._version).toBeNil()
+		end)
+
+		it("refuses a maxSize over the DataStore limit", function()
+			expect(function()
+				Strata.versioned({ version = 1, schema = Strata.struct({}), maxSize = 5e6 })
+			end).toThrow("`maxSize` must be a number")
+		end)
+	end)
+
+	describe("load errors", function()
+		it("InvalidData lists every error", function()
+			local _, err = makePlayerData():load({ _version = 3, coins = -1, pets = { { name = 1 } } })
+			expect(err.code).toBe("InvalidData")
+			expect(err.message).toBe("coins: must be at least 0, got -1")
+			expect(err.errors).toEqual({
+				"coins: must be at least 0, got -1",
+				"pets[1].name: expected string, got number 1",
+			})
+		end)
+	end)
+
+	describe("assertLoads", function()
+		it("returns the loaded data, compared with `expected`", function()
+			local PlayerData = makePlayerData()
+			local data = PlayerData:assertLoads({ _version = 1, gold = 7 }, { coins = 7, pets = {} })
+			expect(data.coins).toBe(7)
+		end)
+
+		it("names the first field that differs", function()
+			local PlayerData = makePlayerData()
+			expect(function()
+				PlayerData:assertLoads({ _version = 1, gold = 7 }, { coins = 8, pets = {} })
+			end).toThrow("differs from `expected` at coins: expected number 8, got number 7")
+			expect(function()
+				PlayerData:assertLoads({ _version = 2, coins = 1, pets = { { name = "A" } } }, { coins = 1, pets = {} })
+			end).toThrow("pets[1]: unexpected table")
+		end)
+
+		it("errors with the LoadError when the load fails", function()
+			expect(function()
+				makePlayerData():assertLoads({ _version = 9 })
+			end).toThrow("load failed with NewerVersion")
+		end)
+
+		it("compares the version only when `expected` has it", function()
+			local PlayerData = makePlayerData()
+			expect(function()
+				PlayerData:assertLoads({ _version = 3, coins = 1, pets = {} }, { coins = 1, pets = {}, _version = 2 })
+			end).toThrow("_version: expected number 2, got number 3")
+		end)
+	end)
 end

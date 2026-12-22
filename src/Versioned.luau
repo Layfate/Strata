@@ -18,11 +18,16 @@
 	  1. nil or {} is a new player and gets the default.
 	  2. Read the version. Data from a NEWER version than this server knows
 	     is refused, so an old server mid-deploy can't overwrite it.
-	  3. Run each migration in order.
-	  4. Reconcile: fill in fields that are missing with their defaults.
-	  5. Check the result against the schema.
-	  6. Stamp the current version and return it.
+	  3. Run each migration in order. Migrations see the stored form.
+	  4. Decode codec fields (Vector3 and the like).
+	  5. Reconcile: fill in fields that are missing with their defaults.
+	  6. Check the result against the schema.
+	  7. Stamp the current version and return it.
 	Any failure returns nil and a LoadError, and you should not save.
+
+	Before saving: PlayerData:check(data) checks it, including that it fits
+	in a DataStore, and PlayerData:encode(data) gives the form to save (only
+	needed when the schema has codecs).
 ]=]
 
 local Schema = require("./Schema")
@@ -62,6 +67,10 @@ export type VersionedConfig<S> = {
 	unversionedAs: number?,
 	--- The field the version is stored in. Defaults to "_version".
 	versionKey: string?,
+	--- The most bytes the encoded data may take, which `check` enforces.
+	--- Defaults to the DataStore limit, 4,194,304. Set it lower to leave room
+	--- for what a library such as ProfileStore saves alongside your data.
+	maxSize: number?,
 }
 
 export type LoadErrorCode =
@@ -77,6 +86,8 @@ export type LoadError = {
 	message: string,
 	--- The version the data was saved at, when known.
 	version: number?,
+	--- For "InvalidData" found by the check: every error, not just the first.
+	errors: { string }?,
 }
 
 export type Versioned<T> = {
@@ -85,22 +96,45 @@ export type Versioned<T> = {
 	schema: Schema<T>,
 	version: number,
 	versionKey: string,
+	maxSize: number,
 	--- Upgrades and checks saved data. On failure returns nil and the reason.
 	load: (self: Versioned<T>, raw: unknown) -> (T?, LoadError?),
 	--- Fresh default data, stamped with the current version.
 	new: (self: Versioned<T>) -> T,
-	--- Checks data before you save it: the current version and a valid shape.
+	--- Checks data before you save it: the current version, a valid shape
+	--- and a size that fits in `maxSize`.
 	check: (self: Versioned<T>, value: unknown) -> (boolean, string?),
+	--- Like `check`, but returns every error. Empty when the data is valid.
+	checkAll: (self: Versioned<T>, value: unknown) -> { string },
+	--- A new table with the data as it should be saved: codecs encoded and
+	--- the current version stamped. Check the data first.
+	encode: (self: Versioned<T>, data: T) -> { [string]: any },
+	--- An estimate of the data's size in bytes once saved, to compare with
+	--- `maxSize`. Check the data first.
+	size: (self: Versioned<T>, data: T) -> number,
+	--- For tests: loads `raw` and returns the data, or errors with the
+	--- LoadError. With `expected`, also errors naming the first field that
+	--- differs from it. The version field is compared only if `expected` has it.
+	assertLoads: (self: Versioned<T>, raw: unknown, expected: unknown?) -> T,
 }
 
 local PREFIX = "[Strata] "
+
+--- The most a DataStore key can hold.
+local DATASTORE_LIMIT = 4_194_304
 
 local function isVersion(value: any): boolean
 	return type(value) == "number" and value % 1 == 0 and value >= 0 and value < 2 ^ 31
 end
 
-local function loadError(code: LoadErrorCode, message: string, version: number?): LoadError
-	return { code = code, message = message, version = version }
+local function loadError(code: LoadErrorCode, message: string, version: number?, errors: { string }?): LoadError
+	return { code = code, message = message, version = version, errors = errors }
+end
+
+local function formatBytes(bytes: number): string
+	local text = tostring(math.floor(bytes))
+	local grouped = string.reverse((string.gsub(string.reverse(text), "(%d%d%d)", "%1,")))
+	return (string.gsub(grouped, "^,", "")) .. " bytes"
 end
 
 local Versioned = {}
@@ -128,6 +162,10 @@ function Versioned.new<S>(config: VersionedConfig<S>): Versioned<TypeOf<S>>
 	local versionKey = config.versionKey or "_version"
 	if type(versionKey) ~= "string" or versionKey == "" then
 		error(PREFIX .. "versioned: `versionKey` must be a non-empty string", 2)
+	end
+	local maxSize = config.maxSize or DATASTORE_LIMIT
+	if type(maxSize) ~= "number" or maxSize <= 0 or maxSize > DATASTORE_LIMIT then
+		error(PREFIX .. ("versioned: `maxSize` must be a number from 1 to %d"):format(DATASTORE_LIMIT), 2)
 	end
 
 	-- Every version from the oldest accepted one must have a way forward, so
@@ -160,11 +198,67 @@ function Versioned.new<S>(config: VersionedConfig<S>): Versioned<TypeOf<S>>
 	end
 	local steps = table.clone(migrations)
 	local node = schema :: any
+	-- Set only when the schema holds a codec (see Schema.luau).
+	local nodeEncode: ((value: any, path: string) -> any)? = node._encode
+	local nodeDecode: ((value: any) -> any)? = node._decode
 
 	local self = {}
 	self.schema = schema
 	self.version = version
 	self.versionKey = versionKey
+	self.maxSize = maxSize
+
+	local function encode(data: any): any
+		local stored = if nodeEncode then nodeEncode(data, "") else Util.deepCopy(data)
+		stored[versionKey] = version
+		return stored
+	end
+
+	-- Checks data about to be saved. Returns the first error; with `out`,
+	-- appends every error to it.
+	local function checkData(value: any, out: { string }?): string?
+		local function add(err: string): string
+			if out then
+				table.insert(out, err)
+			end
+			return err
+		end
+		if type(value) ~= "table" then
+			return add(Util.fail("", "expected table, got " .. Util.describe(value)))
+		end
+		local first: string? = nil
+		local saved = value[versionKey]
+		if saved ~= version then
+			first = add(Util.fail(versionKey, ("expected version %d, got %s"):format(version, Util.describe(saved))))
+			if not out then
+				return first
+			end
+		end
+		local err = node._check(value, "", versionKey, out)
+		first = first or err
+		if first then
+			return first
+		end
+		-- Only valid data can be measured.
+		local measured, size = pcall(function()
+			return Util.encodedSize(if nodeEncode then nodeEncode(value, "") else value)
+		end)
+		if not measured then
+			return add(Util.fail("", "can't measure the encoded data: " .. tostring(size)))
+		end
+		if size > maxSize then
+			return add(
+				Util.fail(
+					"",
+					("the data takes about %s when saved, over the limit of %s"):format(
+						formatBytes(size),
+						formatBytes(maxSize)
+					)
+				)
+			)
+		end
+		return nil
+	end
 
 	function self.new(_: any): any
 		local data = node:default()
@@ -173,18 +267,40 @@ function Versioned.new<S>(config: VersionedConfig<S>): Versioned<TypeOf<S>>
 	end
 
 	function self.check(_: any, value: unknown): (boolean, string?)
-		if type(value) ~= "table" then
-			return false, Util.fail("", "expected table, got " .. Util.describe(value))
-		end
-		local saved = (value :: any)[versionKey]
-		if saved ~= version then
-			return false, Util.fail(versionKey, ("expected version %d, got %s"):format(version, Util.describe(saved)))
-		end
-		local err = node._check(value, "", versionKey)
+		local err = checkData(value, nil)
 		if err then
 			return false, err
 		end
 		return true, nil
+	end
+
+	function self.checkAll(_: any, value: unknown): { string }
+		local errors = {}
+		checkData(value, errors)
+		return errors
+	end
+
+	function self.encode(_: any, data: any): any
+		return encode(data)
+	end
+
+	function self.size(_: any, data: any): number
+		return Util.encodedSize(encode(data))
+	end
+
+	function self.assertLoads(this: any, raw: unknown, expected: unknown?): any
+		local data, err = this:load(raw)
+		if data == nil then
+			local failure = err :: LoadError
+			error(PREFIX .. ("assertLoads: load failed with %s: %s"):format(failure.code, failure.message), 2)
+		end
+		if expected ~= nil then
+			local difference = Util.diff(data, expected, "", versionKey)
+			if difference then
+				error(PREFIX .. "assertLoads: the loaded data differs from `expected` at " .. difference, 2)
+			end
+		end
+		return data
 	end
 
 	function self.load(this: any, raw: unknown): (any, LoadError?)
@@ -287,10 +403,15 @@ function Versioned.new<S>(config: VersionedConfig<S>): Versioned<TypeOf<S>>
 			current += 1
 		end
 
+		if nodeDecode then
+			data = nodeDecode(data)
+		end
 		data = node:reconcile(data)
-		local err = node._check(data, "", nil)
+		local err = node._check(data, "", nil, nil)
 		if err then
-			return nil, loadError("InvalidData", err, savedVersion)
+			local errors = {}
+			node._check(data, "", nil, errors)
+			return nil, loadError("InvalidData", err, savedVersion, errors)
 		end
 		data[versionKey] = version
 		return data, nil

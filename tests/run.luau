@@ -7,6 +7,10 @@ local failed = TestKit.run({
 	{ name = "Schema", spec = require("./Schema.spec") },
 	{ name = "Storable", spec = require("./Storable.spec") },
 	{ name = "Versioned", spec = require("./Versioned.spec") },
+	{ name = "Tagged", spec = require("./Tagged.spec") },
+	{ name = "Codec", spec = require("./Codec.spec") },
+	{ name = "Size", spec = require("./Size.spec") },
+	{ name = "Roblox", spec = require("./Roblox.spec") },
 })
 
 if failed > 0 then
