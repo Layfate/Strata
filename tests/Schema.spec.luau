@@ -214,6 +214,15 @@ return function(t)
 			expect(Stripped:reconcile({ a = 1, b = 2 })).toEqual({ a = 1 })
 		end)
 
+		it("still refuses extra fields that can't be stored with extra = 'strip'", function()
+			-- Data checked before a save hasn't been reconciled, so its extra
+			-- fields would be saved.
+			local Stripped = Strata.struct({ a = Strata.integer() }, { extra = "strip" })
+			expect((Stripped:check({ a = 1, b = 2 }))).toBe(true)
+			expect(errorOf(Stripped, { a = 1, b = function() end })).toBe("b: function can't be stored in a DataStore")
+			expect(errorOf(Stripped, { a = 1, [5] = true })).toContain("non-string key")
+		end)
+
 		it("reconcile fills missing fields, also inside arrays and maps", function()
 			local Data = Strata.struct({
 				coins = Strata.integer(),
@@ -259,6 +268,55 @@ return function(t)
 			expect(function()
 				schema:assert({ a = "x" })
 			end).toThrow('[Strata] a: expected integer, got string "x"')
+		end)
+	end)
+	describe("checkAll", function()
+		local Pet = Strata.struct({
+			name = Strata.string({ maxLength = 5 }),
+			level = Strata.integer({ min = 1, default = 1 }),
+		})
+		local Data = Strata.struct({
+			coins = Strata.integer({ min = 0 }),
+			pets = Strata.array(Pet, { maxItems = 2 }),
+			byId = Strata.map(Strata.string({ maxLength = 3 }), Strata.integer()),
+		}, { extra = "reject" })
+
+		it("returns every error, in order", function()
+			local errors = Data:checkAll({
+				coins = -1,
+				pets = { { name = "toolong", level = 0 }, { name = "ok", level = 1 }, { name = 3, level = 1 } },
+				byId = { abcd = 1 },
+				unknown = true,
+			})
+			expect(errors).toEqual({
+				'byId: bad key string "abcd" ((root): must be at most 3 characters, got 4)',
+				"coins: must be at least 0, got -1",
+				"pets: must have at most 2 items, got 3",
+				"pets[1].level: must be at least 1, got 0",
+				"pets[1].name: must be at most 5 characters, got 7",
+				"pets[3].name: expected string, got number 3",
+				"unknown: unknown field",
+			})
+		end)
+
+		it("is empty for valid data, and check still returns the first error", function()
+			expect(#Data:checkAll(Data:default())).toBe(0)
+			local ok, err = Data:check({ coins = -1, pets = { { name = 3 } }, byId = {} })
+			expect(ok).toBe(false)
+			expect(err).toBe("coins: must be at least 0, got -1")
+		end)
+
+		it("skips validate on a table that already has errors", function()
+			local calls = 0
+			local Checked = Strata.struct({ a = Strata.integer() }, {
+				validate = function()
+					calls += 1
+					return true
+				end,
+			})
+			calls = 0 -- defining the schema checked its default
+			expect(Checked:checkAll({ a = "x" })).toEqual({ 'a: expected integer, got string "x"' })
+			expect(calls).toBe(0)
 		end)
 	end)
 end

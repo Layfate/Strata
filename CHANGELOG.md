@@ -6,6 +6,20 @@ All notable changes to Strata are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Strata.tagged`: one of several structs told apart by a tag field, such as inventory items. The inferred type is a union that narrows when you check the tag (`if item.kind == "sword"`).
+- `Strata.tuple`: a fixed-length array whose items each have a schema.
+- Roblox types: `Strata.vector3`, `vector2`, `color3`, `udim2` and `cframe`, stored as numbers. `Strata.codec` does the same for your own types.
+- `schema:encode` and `schema:decode`, plus `PlayerData:encode`, for data that holds codecs. `load` now decodes after migrating.
+- `Strata.size` and `PlayerData:size` estimate the saved size in bytes. `Strata.versioned` takes `maxSize` (defaulting to the DataStore limit, 4,194,304 bytes), and `PlayerData:check` fails for data bigger than that.
+- `schema:checkAll` and `PlayerData:checkAll` return every error, not just the first. An `InvalidData` load error lists them all in `err.errors`.
+- `PlayerData:assertLoads(raw, expected?)`, for testing migrations against real old saves.
+
+### Fixed
+
+- A struct with `extra = "strip"` didn't check its extra fields at all, so `PlayerData:check` passed data with an extra field that couldn't be stored (a function, a `Vector3`, NaN). Those fields are now checked like `"keep"` checks them, and `reconcile` still removes them.
+
 ## [0.1.1] - 2026-12-18
 
 ### Fixed

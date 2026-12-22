@@ -24,7 +24,9 @@
 	DataStore code or anything else that hands you a table.
 ]=]
 
+local Roblox = require("@self/Roblox")
 local Schema = require("@self/Schema")
+local Util = require("@self/Util")
 local Versioned = require("@self/Versioned")
 
 local VERSION = "0.1.1"
@@ -38,14 +40,25 @@ export type EnumOptions<T> = Schema.EnumOptions<T>
 export type ArrayOptions<T> = Schema.ArrayOptions<T>
 export type MapOptions<K, V> = Schema.MapOptions<K, V>
 export type StructOptions = Schema.StructOptions
+export type TaggedOptions = Schema.TaggedOptions
+export type CodecDefinition<T> = Schema.CodecDefinition<T>
+export type CodecOptions<T> = Roblox.CodecOptions<T>
 export type Migration = Versioned.Migration
 export type VersionedConfig<S> = Versioned.VersionedConfig<S>
 export type Versioned<T> = Versioned.Versioned<T>
 export type LoadError = Versioned.LoadError
 export type LoadErrorCode = Versioned.LoadErrorCode
 
+--- An estimate, in bytes, of `value` once saved in a DataStore (as JSON).
+--- `value` must be storable: encode data that holds codecs first.
+local function size(value: unknown): number
+	return Util.encodedSize(value)
+end
+
 local Strata = {
 	VERSION = VERSION,
+	--- The most a DataStore key can hold, in bytes.
+	DATASTORE_LIMIT = 4_194_304,
 
 	number = Schema.number,
 	integer = Schema.integer,
@@ -58,10 +71,20 @@ local Strata = {
 	array = Schema.array,
 	map = Schema.map,
 	struct = Schema.struct,
+	tagged = Schema.tagged,
+	tuple = Schema.tuple,
 	fallback = Schema.fallback,
+	codec = Schema.codec,
 	isSchema = Schema.isSchema,
 
+	vector3 = Roblox.vector3,
+	vector2 = Roblox.vector2,
+	color3 = Roblox.color3,
+	udim2 = Roblox.udim2,
+	cframe = Roblox.cframe,
+
 	versioned = Versioned.new,
+	size = size,
 }
 
 return table.freeze(Strata)
