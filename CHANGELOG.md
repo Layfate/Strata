@@ -6,6 +6,21 @@ All notable changes to Strata are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Documentation under `docs/`: getting started, guides (modeling data, migrations, Roblox types, ProfileStore), a full API reference, an FAQ and performance numbers. pesde shows it on the package page.
+- Property tests that run thousands of random and corrupted values through every kind of schema and through `load`.
+- A benchmark, `bench/run.luau`, and contribution guidelines.
+
+### Changed
+
+- `Strata.size`, and so `PlayerData:check`, is about twice as fast: strings that need no escaping are measured in one scan.
+
+### Fixed
+
+- `Strata.size` counted `-0` as 2 bytes, but JSON encoders write it as `-0.0`. It now never undercounts it.
+- An `InvalidData` error for saved data that can't be copied (it contains a cycle) now has `err.errors`, like every other `InvalidData` error.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
