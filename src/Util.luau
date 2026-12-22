@@ -144,14 +144,22 @@ local SHORT_ESCAPES = '["\\\b\f\n\r\t]'
 local LONG_ESCAPES = "[\0-\7\11\14-\31]"
 
 local function stringSize(text: string): number
+	-- Most strings need no escapes: one scan, no counting.
+	if not string.find(text, '[%c"\\]') then
+		return #text + 2
+	end
 	local _, short = string.gsub(text, SHORT_ESCAPES, "")
 	local _, long = string.gsub(text, LONG_ESCAPES, "")
 	return #text + 2 + short + long * 5
 end
 
 local function numberSize(value: number): number
+	if value == 0 and 1 / value < 0 then
+		return 4 -- -0, which encoders write as "-0.0" or "-0"
+	end
 	if value % 1 == 0 and math.abs(value) < 1e21 then
-		return #string.format("%.0f", value)
+		-- tostring writes integers this small without an exponent.
+		return if math.abs(value) < 1e15 then #tostring(value) else #string.format("%.0f", value)
 	end
 	return #tostring(value)
 end
