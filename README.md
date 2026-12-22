@@ -52,7 +52,7 @@ end
 
 ```toml
 [dependencies]
-Strata = "layfate/strata@0.1.1"
+Strata = "layfate/strata@0.2.0"
 ```
 
 **pesde**

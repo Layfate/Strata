@@ -6,6 +6,8 @@ All notable changes to Strata are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
 ### Added
 
 - `Strata.tagged`: one of several structs told apart by a tag field, such as inventory items. The inferred type is a union that narrows when you check the tag (`if item.kind == "sword"`).
