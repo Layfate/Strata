@@ -303,6 +303,15 @@ return function(t)
 	end)
 
 	describe("load errors", function()
+		it("InvalidData lists its error when the save can't even be copied", function()
+			local raw = { _version = 3, coins = 1, pets = {} }
+			raw.pets[1] = raw
+			local _, err = makePlayerData():load(raw)
+			expect(err.code).toBe("InvalidData")
+			expect(err.message).toContain("cycle")
+			expect(err.errors).toEqual({ err.message })
+		end)
+
 		it("InvalidData lists every error", function()
 			local _, err = makePlayerData():load({ _version = 3, coins = -1, pets = { { name = 1 } } })
 			expect(err.code).toBe("InvalidData")

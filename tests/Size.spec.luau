@@ -39,6 +39,11 @@ return function(t)
 			expect(Strata.size({ a = 1, b = true })).toBe(16)
 		end)
 
+		it("never undercounts -0, which encoders write as -0.0", function()
+			expect(Strata.size(-0)).toBe(4)
+			expect(Strata.size(0)).toBe(1)
+		end)
+
 		it("counts UTF-8 bytes", function()
 			expect(Strata.size("é")).toBe(4)
 		end)

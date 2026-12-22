@@ -86,7 +86,7 @@ export type LoadError = {
 	message: string,
 	--- The version the data was saved at, when known.
 	version: number?,
-	--- For "InvalidData" found by the check: every error, not just the first.
+	--- For "InvalidData": every error, not just the first.
 	errors: { string }?,
 }
 
@@ -313,7 +313,8 @@ function Versioned.new<S>(config: VersionedConfig<S>): Versioned<TypeOf<S>>
 
 		local copied, copy = pcall(Util.deepCopy, raw)
 		if not copied then
-			return nil, loadError("InvalidData", "can't copy the saved data: " .. tostring(copy))
+			local message = "can't copy the saved data: " .. tostring(copy)
+			return nil, loadError("InvalidData", message, nil, { message })
 		end
 		local data: any = copy
 
